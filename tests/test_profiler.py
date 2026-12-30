@@ -1,12 +1,12 @@
 import pandas as pd
 import pytest
+
 from datapulse.profiler import (
+    analyze_cardinality,
     analyze_missing_values,
+    analyze_numerical_statistics,
     detect_schema,
 )
-from datapulse.profiler import detect_schema
-
-
 def test_detect_schema_identifies_basic_types():
     dataframe = pd.DataFrame({
         "order_id": [101, 102, 103],
@@ -105,3 +105,138 @@ def test_handles_empty_dataframe():
     assert result["total_missing_cells"] == 0
     assert result["overall_missing_percentage"] is None
     assert result["columns"][0]["missing_percentage"] is None
+
+def test_calculates_unique_and_repeated_values():
+    dataframe = pd.DataFrame({
+        "customer": [
+            "Rahul", "Priya", "Rahul", "Amit", "Priya"
+        ]
+    })
+
+    result = analyze_cardinality(dataframe)
+    column = result["columns"][0]
+
+    assert column["total_count"] == 5
+    assert column["non_missing_count"] == 5
+    assert column["unique_count"] == 3
+    assert column["repeated_occurrences"] == 2
+    assert column["distinct_percentage"] == 60.0
+
+
+def test_excludes_missing_and_empty_values():
+    dataframe = pd.DataFrame({
+        "customer": ["Rahul", None, "", "  ", "Priya"]
+    })
+
+    result = analyze_cardinality(dataframe)
+    column = result["columns"][0]
+
+    assert column["non_missing_count"] == 2
+    assert column["unique_count"] == 2
+    assert column["repeated_occurrences"] == 0
+
+
+def test_identifies_high_cardinality_column():
+    dataframe = pd.DataFrame({
+        "email": [f"user{i}@example.com" for i in range(10)]
+    })
+
+    result = analyze_cardinality(dataframe)
+    column = result["columns"][0]
+
+    assert column["distinct_percentage"] == 100.0
+    assert column["high_cardinality"] is True
+
+
+def test_handles_all_missing_values():
+    dataframe = pd.DataFrame({
+        "name": [None, "", "   "]
+    })
+
+    result = analyze_cardinality(dataframe)
+    column = result["columns"][0]
+
+    assert column["unique_count"] == 0
+    assert column["repeated_occurrences"] == 0
+    assert column["distinct_percentage"] is None
+    assert column["high_cardinality"] is False
+
+
+def test_cardinality_handles_empty_dataframe():
+    dataframe = pd.DataFrame()
+
+    result = analyze_cardinality(dataframe)
+
+    assert result["row_count"] == 0
+    assert result["column_count"] == 0
+    assert result["columns"] == []
+def test_calculates_numerical_statistics():
+    dataframe = pd.DataFrame({
+        "amount": [1000, 2000, 3000, 4000, 5000]
+    })
+
+    result = analyze_numerical_statistics(dataframe)
+    column = result["columns"][0]
+
+    assert column["count"] == 5
+    assert column["mean"] == 3000.0
+    assert column["median"] == 3000.0
+    assert column["min"] == 1000
+    assert column["max"] == 5000
+    assert column["q1"] == 2000.0
+    assert column["q3"] == 4000.0
+    assert column["iqr"] == 2000.0
+
+
+def test_excludes_missing_values_from_statistics():
+    dataframe = pd.DataFrame({
+        "amount": [100, None, 300, 400]
+    })
+
+    result = analyze_numerical_statistics(dataframe)
+    column = result["columns"][0]
+
+    assert column["count"] == 3
+    assert column["missing_count"] == 1
+    assert column["mean"] == pytest.approx(800 / 3)
+
+
+def test_skips_non_numeric_and_boolean_columns():
+    dataframe = pd.DataFrame({
+        "name": ["Rahul", "Priya"],
+        "active": [True, False],
+        "amount": [100, 200],
+    })
+
+    result = analyze_numerical_statistics(dataframe)
+
+    assert result["numeric_column_count"] == 1
+    assert result["columns"][0]["column_name"] == "amount"
+    assert result["non_numeric_columns"] == ["name", "active"]
+
+
+def test_handles_all_missing_numeric_column():
+    dataframe = pd.DataFrame({
+        "amount": pd.Series([None, None], dtype="float64")
+    })
+
+    result = analyze_numerical_statistics(dataframe)
+    column = result["columns"][0]
+
+    assert column["count"] == 0
+    assert column["mean"] is None
+    assert column["median"] is None
+    assert column["std"] is None
+
+
+def test_handles_single_numeric_value():
+    dataframe = pd.DataFrame({
+        "amount": [500]
+    })
+
+    result = analyze_numerical_statistics(dataframe)
+    column = result["columns"][0]
+
+    assert column["mean"] == 500
+    assert column["median"] == 500
+    assert column["std"] is None
