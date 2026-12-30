@@ -337,3 +337,21 @@ def analyze_numerical_statistics(dataframe: pd.DataFrame) -> dict:
         "columns": numerical_columns,
         "non_numeric_columns": non_numeric_columns,
     }
+
+def generate_profile_report(dataframe: pd.DataFrame) -> dict:
+    """
+    Generate a complete dataset profiling report
+    by combining all profiling modules.
+    """
+
+    if not isinstance(dataframe, pd.DataFrame):
+        raise TypeError("Input must be a Pandas DataFrame.")
+
+    report = {
+        "schema": detect_schema(dataframe),
+        "missing_values": analyze_missing_values(dataframe),
+        "cardinality": analyze_cardinality(dataframe),
+        "numerical_statistics": analyze_numerical_statistics(dataframe),
+    }
+
+    return report

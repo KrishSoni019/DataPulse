@@ -6,6 +6,7 @@ from datapulse.profiler import (
     analyze_missing_values,
     analyze_numerical_statistics,
     detect_schema,
+    generate_profile_report,
 )
 def test_detect_schema_identifies_basic_types():
     dataframe = pd.DataFrame({
@@ -240,3 +241,47 @@ def test_handles_single_numeric_value():
     assert column["mean"] == 500
     assert column["median"] == 500
     assert column["std"] is None
+
+def test_generates_complete_profile_report():
+    dataframe = pd.DataFrame({
+        "amount": [100, None, 300],
+        "customer": ["Rahul", "Priya", "Rahul"],
+    })
+
+    report = generate_profile_report(dataframe)
+
+    assert "schema" in report
+    assert "missing_values" in report
+    assert "cardinality" in report
+    assert "numerical_statistics" in report
+
+    assert report["schema"]["row_count"] == 3
+    assert report["schema"]["column_count"] == 2
+
+
+def test_integrated_report_contains_correct_missing_values():
+    dataframe = pd.DataFrame({
+        "amount": [100, None, 300]
+    })
+
+    report = generate_profile_report(dataframe)
+
+    column = report["missing_values"]["columns"][0]
+
+    assert column["missing_count"] == 1
+    assert column["missing_percentage"] == 33.33
+
+
+def test_integrated_report_handles_empty_dataframe():
+    dataframe = pd.DataFrame()
+
+    report = generate_profile_report(dataframe)
+
+    assert report["schema"]["row_count"] == 0
+    assert report["cardinality"]["columns"] == []
+    assert report["numerical_statistics"]["numeric_column_count"] == 0
+
+
+def test_integrated_report_rejects_invalid_input():
+    with pytest.raises(TypeError):
+        generate_profile_report([1, 2, 3])
