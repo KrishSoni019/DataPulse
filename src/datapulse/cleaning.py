@@ -80,9 +80,9 @@ def clean_dataset(
                 lambda value: (
                     isinstance(value, str) and value == ""
                 )
-            )
+            ).astype(bool)
 
-            count = int(mask.sum())
+            count = int(mask.to_numpy(dtype=bool).sum())
             normalized_empty_values += count
 
             if count:
@@ -108,14 +108,15 @@ def clean_dataset(
 
         applied_strategies[column] = strategy
 
-        before = int(cleaned[column].map(is_missing).sum())
+        missing_mask = cleaned[column].map(is_missing).astype(bool)
+        before = int(missing_mask.to_numpy(dtype=bool).sum())
 
         if strategy == "keep" or before == 0:
             continue
 
         if strategy == "drop_rows":
-            mask = cleaned[column].map(is_missing)
-            dropped_rows[column] = int(mask.sum())
+            mask = cleaned[column].map(is_missing).astype(bool)
+            dropped_rows[column] = int(mask.to_numpy(dtype=bool).sum())
             cleaned = cleaned.loc[~mask].copy()
             continue
 
